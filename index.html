@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de formateo de medios extraíbles | EPO 124</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@48,400,0,0" />
+    <style>
+        :root { 
+            --win-blue: #0078d4; --mac-gray: #555; --linux-orange: #E95420;
+            --accent-yellow: #fde047; --success-green: #22c55e; --error-red: #ef4444;
+        }
+        
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; overflow-x: hidden; height: 100vh; background: #000; }
+
+        /* PROGRESS BAR */
+        #progress-container { width: 100%; height: 8px; background: #222; position: fixed; top: 0; z-index: 1000; }
+        #progress-bar { width: 0%; height: 100%; background: var(--success-green); transition: 0.5s; box-shadow: 0 0 15px var(--success-green); }
+
+        /* INTRO SCREEN PER OS */
+        #os-intro-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 18000; display: none;
+            justify-content: center; align-items: center; color: white;
+        }
+        .intro-card {
+            width: 650px; max-width: 90%; background: #1a1a1a; padding: 40px; border-radius: 20px;
+            border: 2px solid var(--accent-yellow); text-align: center;
+        }
+
+        /* CASE BOX - HIGH VISIBILITY */
+        #case-desc {
+            background: #2563eb !important; color: white !important;
+            padding: 20px; border-radius: 12px; border: 3px solid var(--accent-yellow);
+            margin-bottom: 25px; font-size: 16px; font-weight: bold;
+            box-shadow: 0 0 25px rgba(37, 99, 235, 0.6);
+            animation: pulse-border 2s infinite;
+        }
+        @keyframes pulse-border { 0%, 100% { border-color: var(--accent-yellow); } 50% { border-color: #fff; } }
+
+        /* LOADING BAR */
+        .loading-area { display: none; text-align: center; padding: 20px; }
+        .real-progress-bg { width: 100%; height: 20px; background: #ddd; border-radius: 10px; overflow: hidden; margin: 10px 0; }
+        .real-progress-fill { width: 0%; height: 100%; background: var(--win-blue); transition: 0.1s linear; }
+
+        /* FEEDBACK PAWS - MODIFICADO: MÁS PEQUEÑO */
+        #feedback-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 25000; display: none;
+            justify-content: center; align-items: center;
+        }
+        .paw-icon { font-size: 80px; display: none; flex-direction: column; align-items: center; text-align: center; }
+        .success-paw { color: var(--success-green); }
+        .error-paw { color: var(--error-red); }
+
+        /* PORTADA */
+        #login-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at center, #1a253a 0%, #050505 100%); z-index: 20000; display: flex; justify-content: center; align-items: center; color: white; }
+        .portada-card { text-align: center; background: rgba(255,255,255,0.05); padding: 50px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(10px); }
+
+        /* WINDOWS & UI */
+        .window { position: absolute; background: #fff; border-radius: 8px; box-shadow: 0 40px 80px rgba(0,0,0,0.7); width: 950px; display: none; top: 8%; left: 50%; transform: translateX(-50%); overflow: hidden; }
+        .title-bar { padding: 12px 15px; display: flex; align-items: center; background: #f3f3f3; border-bottom: 1px solid #ccc; }
+        .sidebar { width: 250px; background: #f8f9fa; border-right: 1px solid #dee2e6; height: 520px; padding: 20px; }
+        #panther-assistant { position: fixed; bottom: 30px; right: 30px; display: none; align-items: flex-end; gap: 15px; z-index: 10000; }
+        .panther-avatar { width: 70px; height: 70px; background: var(--accent-yellow); border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid #000; }
+        .panther-bubble { background: white; color: #333; padding: 15px 20px; border-radius: 18px 18px 2px 18px; max-width: 280px; font-size: 13px; font-weight: 600; box-shadow: 5px 5px 15px rgba(0,0,0,0.3); border: 1px solid #ddd; }
+        #final-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #111; z-index: 30000; display: none; flex-direction: column; align-items: center; justify-content: center; }
+        .btn-main { background: var(--accent-yellow); color: #000; padding: 12px 30px; border-radius: 30px; border: none; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        
+        /* AJUSTES PARA MÓVIL */
+        @media (max-width: 768px) {
+            .window { width: 95%; top: 5%; }
+            .sidebar { display: none; }
+            #panther-assistant { transform: scale(0.7); right: 10px; bottom: 10px; }
+            .portada-card { padding: 20px; width: 90%; }
+            h1 { font-size: 1.2rem; }
+            #dialog-content { width: 95%; }
+        }
+
+        @media print { body * { visibility: hidden; } #certCanvas { visibility: visible; position: absolute; left: 0; top: 0; width: 100%; } }
+    </style>
+</head>
+<body>
+
+    <div id="progress-container"><div id="progress-bar"></div></div>
+
+    <div id="login-screen">
+        <div class="portada-card">
+            <span class="material-symbols-outlined" style="font-size: 80px; color: var(--accent-yellow);">memory</span>
+            <h1 style="margin: 10px 0;">SIMULADOR DE FORMATEO DE MEDIOS EXTRAIBLES</h1>
+            <p style="color: #aaa; letter-spacing: 2px;">EPO 124 | Mantenimiento y Redes de Cómputo</p>
+            <div style="margin: 30px 0;">
+                <input type="text" id="student" placeholder="Nombre del Alumno" style="padding: 15px; width: 320px; border-radius: 8px; border: none; text-align: center; font-size: 16px;">
+            </div>
+            <button class="btn-main" onclick="initSim()">INICIAR </button>
+        </div>
+    </div>
+
+    <div id="os-intro-overlay">
+        <div class="intro-card">
+            <span id="intro-icon" class="material-symbols-outlined" style="font-size: 70px; color: var(--accent-yellow);"></span>
+            <h2 id="intro-title" style="text-transform: uppercase; margin: 15px 0;"></h2>
+            <div id="intro-body" style="text-align: left; line-height: 1.6; color: #ccc; margin-bottom: 25px;"></div>
+            <button class="btn-main" onclick="closeIntro()">ENTENDIDO, IR A LOS CASOS DE ESTUDIO</button>
+        </div>
+    </div>
+
+    <div id="feedback-overlay">
+        <div id="paw-correct" class="paw-icon success-paw">
+            <span class="material-symbols-outlined" style="font-size: 80px;">pets</span>
+            <strong style="font-size: 30px;">¡CORRECTO!<br></strong>
+        </div>
+        <div id="paw-wrong" class="paw-icon error-paw">
+            <span class="material-symbols-outlined" style="font-size: 80px;">pets</span>
+            <strong style="font-size: 24px; margin-top: 10px;">¡INCORRECTO!</strong>
+            <span style="font-size: 16px; font-weight: normal; margin-top: 5px;">Apóyate de la pista que aparece en la parte inferior.</span>
+        </div>
+    </div>
+
+    <div id="app-window" class="window">
+        <div class="title-bar">
+            <span id="os-ico-title" class="material-symbols-outlined" style="margin-right:10px; font-size: 18px;"></span>
+            <span id="os-name-title" style="font-size: 12px; font-weight: bold;"></span>
+        </div>
+        <div style="display: flex;">
+            <div class="sidebar">
+                <small style="font-weight: bold; color: #666;">UNIDADES</small>
+                <div style="margin-top: 15px; display: flex; align-items: center; gap: 8px; color: var(--win-blue);">
+                    <span class="material-symbols-outlined">usb</span>
+                    <span id="side-unit-name" style="font-size: 12px; font-weight: bold;"></span>
+                </div>
+            </div>
+            <div style="flex: 1; padding: 35px;">
+                <div id="case-desc"></div>
+                <div id="drive-unit" style="border: 2px solid #eee; padding: 25px; border-radius: 15px; display: flex; align-items: center; gap: 20px; cursor: pointer;" onclick="openDialog()">
+                    <span class="material-symbols-outlined" style="font-size: 55px; color: #444;">storage</span>
+                    <div>
+                        <strong id="drive-name" style="font-size: 18px;"></strong><br>
+                        <small id="drive-cap" style="color: #888;"></small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-overlay" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:15000; display:none; justify-content:center; align-items:center;">
+        <div id="dialog-content" style="background: white; border-radius: 8px; overflow: hidden;"></div>
+    </div>
+
+    <div id="panther-assistant">
+        <div class="panther-bubble" id="panther-txt"></div>
+        <div class="panther-avatar"><span class="material-symbols-outlined" style="font-size: 45px; color: #000;">pets</span></div>
+    </div>
+
+    <div id="final-screen">
+        <canvas id="certCanvas" width="800" height="560"></canvas>
+        <div style="margin-top: 30px; display: flex; gap: 15px;">
+            <button class="btn-main" onclick="window.print()">DESCARGAR RECONOCIMIENTO (PDF)</button>
+            <button class="btn-main" style="background: #444; color: white;" onclick="location.reload()">REINTENTAR</button>
+        </div>
+    </div>
+
+<script>
+    let currentStep = 0;
+    const osData = {
+        win: {
+            title: "Entorno Microsoft Windows",
+            icon: "grid_view",
+            desc: "Windows gestiona el almacenamiento mediante letras de unidad. Sus sistemas principales son:<br>• <b>NTFS:</b> Para discos internos y seguridad (permisos).<br>• <b>FAT32:</b> Universal pero con límite de 4GB por archivo.<br>• <b>exFAT:</b> Ideal para memorias USB de alta capacidad compatibles con Mac."
+        },
+        mac: {
+            title: "Entorno Apple macOS",
+            icon: "apple",
+            desc: "macOS utiliza la 'Utilidad de Discos'. Sus formatos son:<br>• <b>APFS:</b> Optimizado para SSD y memorias Flash rápidas.<br>• <b>Mac OS Plus:</b> El formato clásico para discos mecánicos (HDD).<br>• <b>MS-DOS/exFAT:</b> Para compartir datos con usuarios de Windows."
+        },
+        linux: {
+            title: "Entorno GNU/Linux",
+            icon: "terminal",
+            desc: "Linux es flexible y potente. Utiliza puntos de montaje (como /dev/sdb):<br>• <b>ext4:</b> El estándar nativo más seguro y rápido.<br>• <b>Swap:</b> Área de intercambio para la memoria virtual.<br>• <b>NTFS/FAT:</b> Soportados para máxima compatibilidad externa."
+        }
+    };
+
+    const cases = [
+        { os: 'win', name: 'USB_DOCS (D:)', cap: '4 GB', correct: 'FAT32', desc: "CASO 1: Formatea esta USB para que un estudiante pueda imprimir sus archivos en una PC antigua con Windows 7.", hint: "Usa el formato más universal." },
+        { os: 'win', name: 'SERVER_BACKUP (E:)', cap: '2 TB', correct: 'NTFS', desc: "CASO 2: Disco duro de respaldo donde el administrador necesita poner contraseñas a carpetas.", hint: "Solo NTFS permite permisos de seguridad nativos." },
+        { os: 'win', name: 'MOVIES_EXT (F:)', cap: '128 GB', correct: 'EXFAT', desc: "CASO 3: Memoria para guardar películas 4K (archivos de 20GB cada una) que se usarán en Windows y Mac.", hint: "FAT32 no soporta archivos mayores a 4GB." },
+        { os: 'mac', name: 'MAC_SSD_PRO', cap: '500 GB', correct: 'APFS', desc: "CASO 4: Unidad de estado sólido (SSD) nueva para uso exclusivo en una MacBook con sistema reciente.", hint: "Apple File System (APFS) es la mejor opción para SSD." },
+        { os: 'mac', name: 'TIME_MACHINE_OLD', cap: '1 TB', correct: 'MAC OS PLUS', desc: "CASO 5: Disco mecánico (HDD) para copias de seguridad en una Mac de modelo anterior.", hint: "Usa el formato clásico con registro (Journaled)." },
+        { os: 'linux', name: '/dev/sdb1', cap: '250 GB', correct: 'EXT4', desc: "CASO 6: Partición para instalar el sistema raíz de una distribución Ubuntu Linux.", hint: "Ext4 es el sistema nativo por excelencia en Linux." }
+    ];
+
+    function initSim() {
+        if(!document.getElementById('student').value) return alert("Escribe tu nombre.");
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('panther-assistant').style.display = 'flex';
+        checkOSIntro();
+    }
+
+    function checkOSIntro() {
+        const c = cases[currentStep];
+        const prevCase = currentStep > 0 ? cases[currentStep-1] : null;
+        
+        if (!prevCase || prevCase.os !== c.os) {
+            const info = osData[c.os];
+            document.getElementById('intro-icon').innerText = info.icon;
+            document.getElementById('intro-title').innerText = info.title;
+            document.getElementById('intro-body').innerHTML = info.desc;
+            document.getElementById('os-intro-overlay').style.display = 'flex';
+        } else {
+            renderCase();
+        }
+    }
+
+    function closeIntro() {
+        document.getElementById('os-intro-overlay').style.display = 'none';
+        renderCase();
+    }
+
+    function renderCase() {
+        const c = cases[currentStep];
+        document.getElementById('progress-bar').style.width = (currentStep / cases.length * 100) + "%";
+        document.getElementById('app-window').style.display = 'block';
+        document.getElementById('os-ico-title').innerText = osData[c.os].icon;
+        document.getElementById('os-name-title').innerText = c.os === 'win' ? "Windows Disk Management" : (c.os === 'mac' ? "macOS Disk Utility" : "GParted Partition Editor");
+        document.getElementById('case-desc').innerText = c.desc;
+        document.getElementById('drive-name').innerText = c.name;
+        document.getElementById('side-unit-name').innerText = c.name;
+        document.getElementById('drive-cap').innerText = "Capacidad: " + c.cap;
+        document.getElementById('panther-txt').innerText = "Pista: " + c.hint;
+    }
+
+    function openDialog() {
+        const c = cases[currentStep];
+        const modal = document.getElementById('modal-overlay');
+        modal.style.display = 'flex';
+        let html = '';
+
+        if(c.os === 'win') {
+            html = `<div id="win-diag" style="padding:20px; width:350px; font-size:12px; background:#f0f0f0; color:black; border: 1px solid #ccc;">
+                <strong>Dar formato a ${c.name}</strong><hr style="border:0; border-top:1px solid #ccc; margin:10px 0;">
+                Capacidad: <b>${c.cap}</b><br><br>
+                Sistema de archivos:<br>
+                <select id="fs-select" style="width:100%; margin-top:5px;"><option value="FAT32">FAT32 (predeterminado)</option><option value="NTFS">NTFS</option><option value="EXFAT">exFAT</option></select><br><br>
+                Tamaño de unidad de asignación:<br>
+                <select style="width:100%; margin-top:5px;"><option>Tamaño de asignación predeterminado</option></select><br><br>
+                Etiqueta del volumen:<br>
+                <input type="text" value="EPO_124" style="width:96%; margin-top:5px; padding:2px;"><br><br>
+                Opciones de formato:<br>
+                <input type="checkbox" checked disabled> Formato rápido<br><br>
+                <div style="display:flex; justify-content:flex-end; gap:5px;">
+                    <button class="btn-main" style="width:80px; padding:5px; border-radius:3px; font-size:11px;" onclick="startFormat()">Iniciar</button>
+                    <button class="btn-main" style="width:80px; padding:5px; border-radius:3px; font-size:11px; background:#e1e1e1;" onclick="document.getElementById('modal-overlay').style.display='none'">Cerrar</button>
+                </div>
+            </div>`;
+        } else if(c.os === 'mac') {
+            html = `<div id="mac-diag" style="padding:25px; width:400px; text-align:center; background:#ececec; color:black; border-radius:10px;">
+                <span class="material-symbols-outlined" style="font-size:40px; color:#555;">storage</span>
+                <h3 style="margin:10px 0;">¿Quieres borrar "${c.name}"?</h3>
+                <p style="font-size:12px; color:#666;">Al borrar se eliminarán todos los datos almacenados en "${c.name}" y no se podrán recuperar.</p>
+                <div style="text-align:left; padding:15px 0;">
+                    Nombre: <input type="text" value="UNIDAD_MAC" style="width:95%; margin-bottom:10px;"><br>
+                    Formato:<br>
+                    <select id="fs-select" style="width:100%; padding:5px; margin-top:5px;">
+                        <option value="">Seleccione un formato...</option>
+                        <option value="APFS">APFS</option>
+                        <option value="MAC OS PLUS">Mac OS Extended (Journaled)</option>
+                        <option value="EXFAT">exFAT</option>
+                        <option value="FAT32">MS-DOS (FAT)</option>
+                    </select>
+                </div>
+                <div style="display:flex; justify-content:center; gap:10px;">
+                    <button class="btn-main" style="background:#007aff; color:white; border-radius:5px;" onclick="startFormat()">Borrar</button>
+                    <button class="btn-main" style="background:#fff; border:1px solid #ccc; border-radius:5px;" onclick="document.getElementById('modal-overlay').style.display='none'">Cancelar</button>
+                </div>
+            </div>`;
+        } else {
+            html = `<div id="linux-diag" style="padding:20px; width:450px; background:#333; color:white; border: 1px solid #555;">
+                <div style="display:flex; justify-content:space-between;"><strong>GParted: Format to</strong> <span style="color:#888;">/dev/sdb1</span></div>
+                <hr style="border:0; border-top:1px solid #555; margin:15px 0;">
+                <table style="width:100%; font-size:12px;">
+                    <tr><td>Free space preceding (MiB):</td><td><input type="number" value="0" style="width:50px;"></td></tr>
+                    <tr><td>New size (MiB):</td><td><input type="number" value="2048" style="width:80px;"></td></tr>
+                    <tr><td>Free space following (MiB):</td><td><input type="number" value="0" style="width:50px;"></td></tr>
+                    <tr><td>Align to:</td><td><select><option>MiB</option></select></td></tr>
+                    <tr><td>Create as:</td><td><select><option>Primary Partition</option></select></td></tr>
+                    <tr><td>File system:</td><td>
+                        <select id="fs-select" style="width:100%; background:#222; color:white; border:1px solid #555;">
+                            <option value="EXT4">ext4</option>
+                            <option value="NTFS">ntfs</option>
+                            <option value="FAT32">fat32</option>
+                            <option value="LINUX-SWAP">linux-swap</option>
+                        </select>
+                    </td></tr>
+                    <tr><td>Label:</td><td><input type="text" placeholder="Optional" style="width:100%;"></td></tr>
+                </table>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+                    <button class="btn-main" style="background:var(--linux-orange); color:white; border-radius:3px; padding:5px 20px;" onclick="startFormat()">Add</button>
+                    <button class="btn-main" style="background:#555; color:white; border-radius:3px; padding:5px 20px;" onclick="document.getElementById('modal-overlay').style.display='none'">Cancel</button>
+                </div>
+            </div>`;
+        }
+
+        html += `<div id="loading-box" class="loading-area">
+            <div id="status-msg">Iniciando operación de disco...</div>
+            <div class="real-progress-bg"><div id="load-fill" class="real-progress-fill"></div></div>
+        </div>`;
+        
+        document.getElementById('dialog-content').innerHTML = html;
+    }
+
+    function startFormat() {
+        const val = document.getElementById('fs-select').value.toUpperCase();
+        if(!val) return alert("Seleccione un sistema de archivos válido.");
+        const diag = document.querySelector('[id$="-diag"]');
+        const loading = document.getElementById('loading-box');
+        diag.style.display = 'none';
+        loading.style.display = 'block';
+
+        let p = 0;
+        const interval = setInterval(() => {
+            p += 2;
+            document.getElementById('load-fill').style.width = p + "%";
+            if(p >= 100) {
+                clearInterval(interval);
+                validateResult(val);
+            }
+        }, 30);
+    }
+
+    function validateResult(val) {
+        document.getElementById('modal-overlay').style.display = 'none';
+        const overlay = document.getElementById('feedback-overlay');
+        overlay.style.display = 'flex';
+
+        if(val === cases[currentStep].correct) {
+            document.getElementById('paw-correct').style.display = 'flex';
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                document.getElementById('paw-correct').style.display = 'none';
+                currentStep++;
+                if(currentStep < cases.length) checkOSIntro(); else showFinal();
+            }, 1500);
+        } else {
+            document.getElementById('paw-wrong').style.display = 'flex';
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                document.getElementById('paw-wrong').style.display = 'none';
+                renderCase(); 
+            }, 1500);
+        }
+    }
+
+    function showFinal() {
+        document.getElementById('app-window').style.display = 'none';
+        document.getElementById('panther-assistant').style.display = 'none';
+        document.getElementById('final-screen').style.display = 'flex';
+        drawCert();
+    }
+
+    function drawCert() {
+        const canvas = document.getElementById('certCanvas');
+        const ctx = canvas.getContext('2d');
+        const name = document.getElementById('student').value.toUpperCase();
+        ctx.fillStyle = "#fff"; ctx.fillRect(0,0,800,560);
+        ctx.strokeStyle = "#C5A059"; ctx.lineWidth = 15; ctx.strokeRect(10,10,780,540);
+        ctx.textAlign = "center"; ctx.fillStyle = "#1a1a1a";
+        ctx.font = "bold 34px serif"; ctx.fillText("Reconocimiento", 400, 100);
+        ctx.font = "20px serif"; ctx.fillText("Se otorga a:", 400, 160);
+        ctx.fillStyle = "#1a4a8e"; ctx.font = "bold 38px sans-serif"; ctx.fillText(name, 400, 230);
+        ctx.fillStyle = "#333"; ctx.font = "16px sans-serif";
+        ctx.fillText("Por haber concluido satisfactoriamente el simulador escolar de formateo de medios extraíbles.", 400, 310);
+        ctx.fillText("Su participación activa en cada práctica realizada suma experiencia y fortalece habilidades.", 400, 335);
+        ctx.font = "bold 14px sans-serif"; ctx.fillText("EPO 124 | Mantenimiento y redes de cómputo | 4° semestre", 400, 460);
+    }
+</script>
+</body>
+</html>
